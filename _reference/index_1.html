@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+
+<html lang="bg">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <title>ATLAS HOUSE - Exclusive Experience</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;600;900&display=swap" rel="stylesheet">
+
+    <style>
+
+        body { background-color: #050505; color: #d4af37; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        .serif { font-family: 'Playfair Display', serif; }
+
+        .gold-gradient { background: linear-gradient(135deg, #d4af37 0%, #f9e29c 100%); color: black; }
+
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(212, 175, 55, 0.1); }
+
+        .item-card img { width: 85px; height: 85px; object-fit: cover; border-radius: 15px; background: #111; border: 1px solid rgba(212, 175, 55, 0.05); }
+
+        .order-bar { background: rgba(0,0,0,0.95); backdrop-filter: blur(20px); border-top: 1px solid #1a1a1a; }
+
+        .qty-btn { width: 32px; height: 32px; border-radius: 50%; display: flex; items-center; justify-content: center; font-weight: 900; transition: 0.2s; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .animate-fade { animation: fadeIn 0.4s ease-out forwards; }
+
+    </style>
+
+</head>
+
+<body class="pb-40">
+
+
+
+    <header class="p-8 text-center bg-zinc-950 border-b border-zinc-900">
+
+        <h1 class="serif text-3xl mb-1 tracking-[0.2em] uppercase text-white font-bold">ATLAS HOUSE</h1>
+
+        <div id="tableIndicator" class="text-[9px] tracking-[0.4em] text-zinc-500 uppercase font-black mt-2">Loading Station...</div>
+
+        <div id="vipWelcome" class="hidden mt-4 py-1.5 px-5 bg-amber-500/10 border border-amber-500/20 rounded-full text-[9px] text-amber-500 font-black uppercase tracking-[0.2em] animate-pulse">VIP MEMBER ACTIVE</div>
+
+    </header>
+
+
+
+    <div class="flex justify-around p-5 gap-3 max-w-md mx-auto">
+
+        <button onclick="sendQuickAction('🔔 CALL STAFF')" class="glass flex-1 py-4 rounded-xl text-[9px] font-black tracking-widest uppercase active:scale-95 transition">Staff</button>
+
+        <button onclick="sendQuickAction('💳 BILL')" class="glass flex-1 py-4 rounded-xl text-[9px] font-black tracking-widest uppercase active:scale-95 transition">Bill</button>
+
+    </div>
+
+
+
+    <main id="menuContainer" class="p-5 space-y-4 max-w-md mx-auto">
+
+        <div class="text-center py-20 opacity-20 text-[10px] uppercase tracking-widest italic">Syncing Menu...</div>
+
+    </main>
+
+
+
+    <div id="checkoutBar" class="fixed bottom-0 left-0 right-0 p-5 order-bar hidden z-50 animate-fade shadow-[0_-20px_50px_rgba(0,0,0,0.5)]">
+
+        <div class="flex justify-between items-center max-w-md mx-auto">
+
+            <div>
+
+                <p id="itemsCount" class="text-[9px] text-zinc-500 uppercase font-black mb-1 tracking-widest">Selected Items</p>
+
+                <p id="totalPrice" class="text-2xl text-white font-black tracking-tighter italic">0.00 lv</p>
+
+            </div>
+
+            <button onclick="confirmOrder()" class="gold-gradient px-8 py-4 rounded-xl font-black uppercase text-[10px] tracking-widest shadow-xl active:scale-95 transition">
+
+                Place Order
+
+            </button>
+
+        </div>
+
+    </div>
+
+
+
+    <div id="paymentModal" class="fixed inset-0 bg-black/95 backdrop-blur-xl z-[100] hidden flex items-center justify-center p-6">
+
+        <div class="glass w-full max-w-sm rounded-3xl p-8 text-center border-amber-500/20 shadow-2xl">
+
+            <h3 class="serif text-2xl text-white mb-6 uppercase tracking-widest">Settlement</h3>
+
+            <div class="space-y-4">
+
+                <button onclick="finalizeBill('💳 CARD')" class="gold-gradient w-full py-4 rounded-xl font-black uppercase text-[10px] tracking-widest active:scale-95 transition">Pay with Card</button>
+
+                <button onclick="finalizeBill('💵 CASH')" class="w-full py-4 rounded-xl border border-zinc-800 text-white font-black uppercase text-[10px] tracking-widest active:scale-95 transition">Pay with Cash</button>
+
+                <button onclick="closePaymentModal()" class="w-full py-2 text-zinc-600 text-[9px] uppercase font-bold mt-4 tracking-widest">Cancel</button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <script type="module">
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+
+        import { getDatabase, ref, push, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+
+
+       const firebaseConfig = {
+    apiKey: "AIzaSyAEMy6o6UWuqkfpnA6jjOvyanmFaKN2gfE",
+    authDomain: "moozuk-demo.firebaseapp.com",
+    databaseURL: "https://moozuk-demo-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "moozuk-demo",
+    storageBucket: "moozuk-demo.firebasestorage.app",
+    messagingSenderId: "980222896282",
+    appId: "1:980222896282:web:49777642efa3351754d723"
+};
+
+
+
+        const app = initializeApp(firebaseConfig);
+
+        const db = getDatabase(app);
+
+
+
+        const urlParams = new URLSearchParams(window.location.search);
+
+        const tableId = urlParams.get('table') || "Table_01";
+
+        const vipId = urlParams.get('vip'); 
+
+        document.getElementById('tableIndicator').innerText = "ATLAS HOUSE • " + tableId.replace('_', ' ');
+
+        if(vipId) document.getElementById('vipWelcome').classList.remove('hidden');
+
+
+
+        // КАРТА НА КОЛИЧКАТА: { "Име на продукт": количество }
+
+        let cart = {}; 
+
+        let menuItems = {}; // Пази цените на продуктите
+
+
+
+        onValue(ref(db, 'menu/'), (snapshot) => {
+
+            const data = snapshot.val();
+
+            const container = document.getElementById('menuContainer');
+
+            container.innerHTML = '<h2 class="serif text-xl mb-6 border-b border-zinc-900 pb-2 italic text-zinc-400">Curated Menu</h2>';
+
+            
+
+            if(data) {
+
+                menuItems = data; // Запазваме за изчисления
+
+                const sortedKeys = Object.keys(data).sort();
+
+                sortedKeys.forEach(id => {
+
+                    const item = data[id];
+
+                    const qty = cart[item.name] || 0;
+
+                    
+
+                    container.innerHTML += `
+
+                        <div class="glass p-4 rounded-2xl flex items-center justify-between item-card animate-fade">
+
+                            <div class="flex items-center gap-4">
+
+                                <img src="${item.img}" onerror="this.src='https://via.placeholder.com/150'">
+
+                                <div>
+
+                                    <h3 class="font-bold text-white text-xs tracking-tight">${item.name}</h3>
+
+                                    <p class="text-[9px] text-zinc-600 uppercase mt-0.5 tracking-tighter leading-tight font-medium line-clamp-2">${item.desc || ''}</p>
+
+                                    <p class="text-xs mt-1.5 font-black text-amber-500 font-mono">${item.price} lv</p>
+
+                                </div>
+
+                            </div>
+
+                            
+
+                            <div class="flex items-center gap-3">
+
+                                ${qty > 0 ? `
+
+                                    <button onclick="updateQty('${item.name}', -1)" class="qty-btn border border-zinc-700 text-zinc-400 text-lg">-</button>
+
+                                    <span class="text-white font-black text-sm w-4 text-center">${qty}</span>
+
+                                ` : ''}
+
+                                <button onclick="updateQty('${item.name}', 1)" class="qty-btn gold-gradient text-xl shadow-lg">+</button>
+
+                            </div>
+
+                        </div>
+
+                    `;
+
+                });
+
+            }
+
+        });
+
+
+
+        window.updateQty = (name, change) => {
+
+            if (!cart[name]) cart[name] = 0;
+
+            cart[name] += change;
+
+            if (cart[name] <= 0) delete cart[name];
+
+            
+
+            // Предизвикваме презареждане на UI
+
+            onValue(ref(db, 'menu/'), () => {}, { onlyOnce: true }); 
+
+            renderFooter();
+
+            if (window.navigator.vibrate) window.navigator.vibrate(25);
+
+        };
+
+
+
+        function renderFooter() {
+
+            const bar = document.getElementById('checkoutBar');
+
+            let total = 0;
+
+            let count = 0;
+
+            
+
+            // Намираме цените от заредените обекти
+
+            Object.keys(cart).forEach(name => {
+
+                const item = Object.values(menuItems).find(i => i.name === name);
+
+                if(item) {
+
+                    total += item.price * cart[name];
+
+                    count += cart[name];
+
+                }
+
+            });
+
+
+
+            document.getElementById('itemsCount').innerText = `${count} ITEMS IN CART`;
+
+            document.getElementById('totalPrice').innerText = `${total.toFixed(2)} lv`;
+
+            bar.classList.toggle('hidden', count === 0);
+
+        }
+
+
+
+        window.confirmOrder = () => {
+
+            let total = 0;
+
+            let detailsArray = [];
+
+            
+
+            Object.keys(cart).forEach(name => {
+
+                const item = Object.values(menuItems).find(i => i.name === name);
+
+                if(item) {
+
+                    total += item.price * cart[name];
+
+                    detailsArray.push(`${cart[name]}x ${name}`);
+
+                }
+
+            });
+
+
+
+            const orderRef = push(ref(db, `active_requests/${tableId}`));
+
+            set(orderRef, {
+
+                action: "🍽️ NEW ORDER",
+
+                details: detailsArray.join(', '),
+
+                total: `${total.toFixed(2)} lv`,
+
+                status: "pending",
+
+                timestamp: Date.now(),
+
+                vip: vipId || null
+
+            }).then(() => {
+
+                cart = {};
+
+                renderFooter();
+
+                onValue(ref(db, 'menu/'), () => {}, { onlyOnce: true });
+
+                alert("Order Sent to Kitchen!");
+
+            });
+
+        };
+
+
+
+        window.sendQuickAction = (a) => {
+
+            if(a==='💳 BILL') document.getElementById('paymentModal').classList.remove('hidden');
+
+            else {
+
+                push(ref(db, `active_requests/${tableId}`), { action: a, status: "pending", timestamp: Date.now(), vip: vipId || null });
+
+                alert("Staff notified!");
+
+            }
+
+        };
+
+
+
+        window.closePaymentModal = () => document.getElementById('paymentModal').classList.add('hidden');
+
+        window.finalizeBill = (m) => {
+
+            push(ref(db, `active_requests/${tableId}`), { action: `💳 BILL (${m})`, status: "pending", timestamp: Date.now(), vip: vipId || null })
+
+            .then(() => { closePaymentModal(); alert("Staff is coming!"); });
+
+        };
+
+    </script>
+
+</body>
+
+</html>

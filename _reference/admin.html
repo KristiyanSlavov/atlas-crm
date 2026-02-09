@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATLAS HOUSE - Staff Command Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #050505; color: #d4af37; font-family: 'Inter', sans-serif; }
+        .table-card { background: #0c0c0c; border: 1px solid #1a1a1a; transition: all 0.4s ease; border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; min-height: 350px; }
+        
+        /* Цветови статуси */
+        .status-free { border-color: #10b981; }
+        .status-free .table-header { background: rgba(16, 185, 129, 0.1); color: #10b981; }
+        
+        .status-action { border-color: #ef4444; animation: pulse-red 2s infinite; }
+        .status-action .table-header { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+        
+        .status-occupied { border-color: #d4af37; }
+        .status-occupied .table-header { background: rgba(212, 175, 55, 0.1); color: #d4af37; }
+
+        @keyframes pulse-red { 0%, 100% { border-color: #ef4444; } 50% { border-color: #450a0a; } }
+        
+        .order-row { border-bottom: 1px solid #1a1a1a; transition: 0.3s; }
+        .complete-btn { background: #d4af37; color: black; font-weight: 900; font-size: 10px; border-radius: 8px; }
+        .complete-btn:hover { background: white; transform: scale(1.05); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #1a1a1a; border-radius: 10px; }
+    </style>
+</head>
+<body class="p-8">
+    <div class="max-w-full mx-auto">
+        <header class="flex justify-between items-center mb-10 border-b border-zinc-900 pb-8 text-white">
+            <div>
+                <h1 class="text-3xl font-black uppercase tracking-tighter italic">ATLAS HOUSE <span class="text-amber-500 font-light tracking-widest ml-2">Terminal</span></h1>
+                <p class="text-zinc-600 text-[10px] tracking-[0.5em] mt-1 font-bold">2026 LIVE SERVICE MONITOR</p>
+            </div>
+            <div class="flex gap-8 text-[10px] font-black tracking-widest uppercase bg-zinc-900/30 px-6 py-3 rounded-full border border-zinc-800">
+                <div class="flex items-center gap-2"><span class="w-2 h-2 bg-green-500 rounded-full"></span> Free</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span> Alert</div>
+                <div class="flex items-center gap-2"><span class="w-2 h-2 bg-amber-500 rounded-full"></span> Occupied</div>
+            </div>
+        </header>
+
+        <div id="tablesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+            </div>
+    </div>
+
+    <audio id="alertSound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"></audio>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, onValue, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+     const firebaseConfig = {
+    apiKey: "AIzaSyAEMy6o6UWuqkfpnA6jjOvyanmFaKN2gfE",
+    authDomain: "moozuk-demo.firebaseapp.com",
+    databaseURL: "https://moozuk-demo-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "moozuk-demo",
+    storageBucket: "moozuk-demo.firebasestorage.app",
+    messagingSenderId: "980222896282",
+    appId: "1:980222896282:web:49777642efa3351754d723"
+};
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const grid = document.getElementById('tablesGrid');
+        const audio = document.getElementById('alertSound');
+
+        onValue(ref(db, 'active_requests/'), (snapshot) => {
+            const data = snapshot.val() || {};
+            grid.innerHTML = '';
+            
+            for (let i = 1; i <= 10; i++) {
+                const tableId = `Table_${i < 10 ? '0' + i : i}`;
+                const requests = data[tableId] || {};
+                const requestIds = Object.keys(requests);
+                
+                let statusClass = 'status-free';
+                let statusLabel = 'FREE';
+                let runningTotal = 0;
+                let canReset = false;
+
+                const hasPending = requestIds.some(id => requests[id].status === 'pending');
+                const hasAnyActivity = requestIds.length > 0;
+                
+                // Изчисляване на сметката
+                requestIds.forEach(id => {
+                    if (requests[id].total) {
+                        const price = parseFloat(requests[id].total.split(' ')[0]);
+                        if (!isNaN(price)) runningTotal += price;
+                    }
+                });
+
+                // Проверка за платена сметка (BILL REQUEST + status completed)
+                const isBillPaid = requestIds.some(id => 
+                    requests[id].status === 'completed' && requests[id].action.includes('BILL')
+                );
+
+                if (hasPending) {
+                    statusClass = 'status-action';
+                    statusLabel = 'ALERT';
+                    audio.play().catch(() => {});
+                } else if (hasAnyActivity) {
+                    statusClass = 'status-occupied';
+                    statusLabel = 'OCCUPIED';
+                    if (isBillPaid) canReset = true;
+                }
+
+                createTableCard(tableId, requests, statusClass, statusLabel, canReset, runningTotal);
+            }
+        });
+
+        function createTableCard(tableId, requests, statusClass, statusLabel, canReset, total) {
+            const card = document.createElement('div');
+            card.className = `table-card ${statusClass}`;
+            
+            let ordersHtml = '';
+            const sortedKeys = Object.keys(requests).sort((a,b) => requests[a].timestamp - requests[b].timestamp);
+
+            sortedKeys.forEach(reqId => {
+                const r = requests[reqId];
+                const time = new Date(r.timestamp).toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit' });
+                const isPending = r.status === 'pending';
+
+                ordersHtml += `
+                    <div class="order-row p-4 ${isPending ? 'bg-zinc-900/50' : 'opacity-30'} transition-all">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-[8px] font-mono text-zinc-600">${time}</span>
+                            ${isPending ? `<button onclick="resolve('${tableId}', '${reqId}')" class="complete-btn px-4 py-1.5 uppercase tracking-tighter">OK</button>` : '<span class="text-green-500 font-bold">✔</span>'}
+                        </div>
+                        <p class="text-[10px] font-black text-white uppercase tracking-tighter">${r.action}</p>
+                        ${r.details ? `<p class="text-[9px] text-zinc-400 italic mt-0.5 leading-tight">${r.details}</p>` : ''}
+                    </div>
+                `;
+            });
+
+            card.innerHTML = `
+                <div class="table-header p-4 flex justify-between items-center border-b border-zinc-900">
+                    <span class="font-black text-sm tracking-tighter">${tableId.replace('_', ' ')}</span>
+                    <span class="text-[8px] font-black tracking-[0.2em]">${statusLabel}</span>
+                </div>
+                <div class="flex-grow overflow-y-auto overflow-x-hidden">
+                    ${ordersHtml || '<div class="p-10 text-center text-[9px] text-zinc-800 uppercase tracking-widest italic">Ready to host</div>'}
+                </div>
+                <div class="p-4 bg-zinc-950 border-t border-zinc-900 mt-auto">
+                    <div class="flex justify-between items-center ${canReset ? 'mb-4' : ''}">
+                        <span class="text-[9px] text-zinc-600 uppercase font-black">Running Bill</span>
+                        <span class="text-lg font-black text-white font-mono tracking-tighter">${total.toFixed(2)} lv</span>
+                    </div>
+                    ${canReset ? `
+                        <button onclick="resetTable('${tableId}')" class="w-full py-4 bg-green-600 text-white text-[9px] font-black rounded-2xl uppercase tracking-[0.2em] shadow-xl shadow-green-900/30 hover:bg-green-500 transition">Reset Station</button>
+                    ` : ''}
+                </div>
+            `;
+            grid.appendChild(card);
+        }
+
+        window.resolve = (tId, rId) => {
+            update(ref(db, `active_requests/${tId}/${rId}`), { status: "completed" });
+        };
+
+        window.resetTable = (tId) => {
+            if(confirm(`Are you sure you want to clear all data for ${tId.replace('_', ' ')}?`)) {
+                remove(ref(db, `active_requests/${tId}`));
+            }
+        };
+    </script>
+</body>
+</html>
